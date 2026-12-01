@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
 ### Added
 
 - Presence from the zones of the Geofency iOS app, and of Locative: one device
@@ -23,4 +25,5 @@ the notes of the version's GitHub Release.
 - Retried and late webhooks are ignored; overlapping zones and iBeacons are
   supported.
 
-[Unreleased]: https://github.com/guim31/gladys-geofency/commits/main
+[Unreleased]: https://github.com/guim31/gladys-geofency/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-geofency/releases/tag/v1.0.0
