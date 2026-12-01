@@ -240,6 +240,7 @@ test('a restart keeps the zones and at home, never a coordinate in /data', async
   await first.event('geofency_enter_home');
   await first.app.stop();
   const saved = await readFile(join(first.directory, 'geofency-phones.json'), 'utf8');
+  assert.ok(!/latitude|longitude|position/i.test(saved), saved);
   assert.ok(!saved.includes('43.5') && !saved.includes('1.30'), saved);
   const world = await createWorld({ dataDir: first.directory, devices: first.fake.devices });
   t.after(() => world.app.stop());
@@ -378,4 +379,104 @@ test('quiet logs: normal zone events write nothing at info', async (t) => {
     process.env.LOG_LEVEL = previous;
   }
   assert.deepEqual(lines, []);
+});
+
+test('states are published before the scene events that describe them', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  const order = [];
+  const { gladys } = world;
+  const publish = gladys.publishChangedStates.bind(gladys);
+  const fire = gladys.publishSceneEvent.bind(gladys);
+  gladys.publishChangedStates = (states, options) => {
+    order.push('states');
+    return publish(states, options);
+  };
+  gladys.publishSceneEvent = (key, data) => {
+    order.push(key);
+    return fire(key, data);
+  };
+  world.clock.now = Date.parse('2025-11-30T11:15:00Z');
+  await world.event('geofency_enter_home');
+  await world.event('geofency_exit_home');
+  assert.deepEqual(order, [
+    'states',
+    'zone_entered',
+    'arrived_home',
+    'states',
+    'zone_exited',
+    'left_home',
+  ]);
+});
+
+test('a phone clock ahead: retried exits still fire once', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  await world.event('geofency_enter_home');
+  // Date one hour ahead of the reception: clamped, then retried twice.
+  const ahead = { date: '2025-11-30T12:00:00Z' };
+  await world.event('geofency_exit_home', ahead);
+  world.advance(MINUTE);
+  await world.event('geofency_exit_home', ahead);
+  world.advance(MINUTE);
+  await world.event('geofency_exit_home', ahead);
+  assert.deepEqual(
+    world.fired().map(([key]) => key),
+    ['zone_entered', 'arrived_home', 'zone_exited', 'left_home'],
+  );
+});
+
+test('a lost exit: entering home again is a new arrival', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  world.clock.now = Date.parse('2025-11-30T16:00:00Z');
+  await world.event('geofency_enter_home', { date: '2025-11-30T11:00:00Z' });
+  await world.event('geofency_enter_home', { date: '2025-11-30T15:59:00Z' });
+  assert.deepEqual(
+    world.fired().map(([key]) => key),
+    ['zone_entered', 'arrived_home', 'zone_entered', 'arrived_home'],
+  );
+  const ack = await world.fake.sceneAction('get_phone', { device: DEVICE });
+  assert.equal(ack.data.outputs.since, '16:59');
+});
+
+test('enter and exit in the same second: the exit is applied', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  world.clock.now = Date.parse('2025-11-30T11:15:00Z');
+  const same = { date: '2025-11-30T11:00:00Z' };
+  await world.event('geofency_enter_home', same);
+  await world.event('geofency_exit_home', same);
+  assert.equal(world.state('at_home'), 0);
+  assert.equal(world.hub.phones.get(GEOFENCY_PHONE).zones.size, 0);
+});
+
+test('a late event of another zone does not move the last event backwards', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  world.clock.now = Date.parse('2025-11-30T14:10:00Z');
+  await world.event('geofency_enter_office_form', { date: '2025-11-30T14:05:00Z' });
+  await world.event('geofency_exit_home', { date: '2025-11-30T14:00:00Z' });
+  assert.equal(world.state('last_event'), 'Entered Office, 30/11 15:05');
+  assert.ok(world.state('distance_home') > 10);
+});
+
+test('every applied event is written to /data at once', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  await world.event('geofency_enter_home');
+  await world.hub.store.flush();
+  const saved = JSON.parse(await readFile(join(world.directory, 'geofency-phones.json'), 'utf8'));
+  assert.deepEqual(
+    saved.phones[0].zones.map((zone) => zone.name),
+    ['Home'],
+  );
+});
+
+test('parsing: JSON booleans for entry, a date that is not ISO is no date', async (t) => {
+  const world = await addedWorld();
+  t.after(() => world.app.stop());
+  await world.event('geofency_enter_home', { entry: true, date: '1' });
+  assert.equal(world.state('at_home'), 1);
+  assert.equal(world.state('last_event'), 'Entered Home, 30/11 11:53');
 });

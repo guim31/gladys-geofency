@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // Main container side of the private link to the receiver (src/receiver.js):
-// connects to `receiver:8643` on the private network of the integration (the
+// connects to `receiver:8641` on the private network of the integration (the
 // DNS alias of the sub-container), sends the configuration, reads one JSON
 // object per line. Reconnects on its own, 1 s then up to 30 s apart.
 // -----------------------------------------------------------------------------

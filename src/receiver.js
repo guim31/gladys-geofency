@@ -59,8 +59,9 @@ export function sameToken(given, expected) {
 /** The tokens a request carries: path, `token` parameter, Basic credentials. */
 export function tokensOf(url, authorization) {
   const tokens = [];
-  const fromQuery = url.searchParams.get('token');
-  if (fromQuery) tokens.push(fromQuery);
+  for (const fromQuery of url.searchParams.getAll('token').slice(0, 4)) {
+    if (fromQuery) tokens.push(fromQuery);
+  }
   const segments = url.pathname.split('/').filter(Boolean);
   if (segments.length) {
     try {

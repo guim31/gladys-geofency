@@ -254,61 +254,77 @@ export class GeofencyHub {
     // The date of the event (the phone's clock), else the reception time.
     const date = event.date !== null && event.date <= at + MAX_FUTURE_MS ? event.date : at;
     const last = phone.lastDates[event.zoneKey];
-    if (last) {
-      const duplicate =
-        event.date !== null
-          ? date <= last.date
-          : last.entry === event.entry && at - last.receivedAt < RETRY_WINDOW_MS;
-      if (duplicate) {
-        logger.debug(`Retried or late event for zone ${event.zoneName}: ignored`);
-        if (isNew || renamed) await this.publishDevices();
-        return { ok: true };
-      }
+    if (last && this.#isRetry(event, last, at)) {
+      logger.debug(`Retried or late event for zone ${event.zoneName}: ignored`);
+      if (isNew || renamed) await this.publishDevices();
+      return { ok: true };
     }
-    this.#remember(phone, event.zoneKey, { date, entry: event.entry, receivedAt: at });
+    // `raw`: the date as sent, for the retries (a clamped date moves with them).
+    this.#remember(phone, event.zoneKey, {
+      date,
+      raw: event.date,
+      entry: event.entry,
+      receivedAt: at,
+    });
 
     const wasHome = phone.atHome;
     const wasIn = phone.zones.has(event.zoneKey);
+    // An entry into a zone already occupied, not a retry: its exit was lost
+    // (iOS drops some). The phone left and came back: a new entry.
+    const reentry = event.entry && wasIn;
     if (event.entry) {
-      const zone = phone.zones.get(event.zoneKey);
-      if (zone) {
-        zone.name = event.zoneName;
-      } else {
-        phone.zones.set(event.zoneKey, { name: event.zoneName, since: date });
-        if (phone.zones.size > MAX_ZONES) {
-          // The oldest entry whose exit was missed.
-          phone.zones.delete(phone.zones.keys().next().value);
-        }
+      if (reentry) phone.zones.delete(event.zoneKey); // last entered again
+      phone.zones.set(event.zoneKey, { name: event.zoneName, since: date });
+      if (phone.zones.size > MAX_ZONES) {
+        // The oldest entry whose exit was missed.
+        phone.zones.delete(phone.zones.keys().next().value);
       }
     } else {
       phone.zones.delete(event.zoneKey);
     }
-    phone.lastEvent = { zone: event.zoneName, entry: event.entry, at: date };
-    if (event.position) phone.position = event.position;
-    this.#locate(phone);
+    // A late event of another zone does not move the last event backwards.
+    if (!phone.lastEvent || date >= phone.lastEvent.at) {
+      phone.lastEvent = { zone: event.zoneName, entry: event.entry, at: date };
+      if (event.position) phone.position = event.position;
+      this.#locate(phone);
+    }
     phone.atHome = this.#isHome(phone);
     phone.dirty = true;
     this.saveNeeded = true;
     if (isNew || renamed) await this.publishDevices();
 
+    // States first: a scene started by the events below reads the new ones.
+    await this.#flushNow();
+    const arrived = phone.atHome && (wasHome !== true || (reentry && this.#isHomeZone(event)));
+    if (arrived) await this.#ping(phone, { force: true });
+
     const time = formatTime(date, this.#lang, at);
     const zoneData = { zone: event.zoneName, time, at_home: phone.atHome };
-    if (event.entry && !wasIn) {
+    if (event.entry) {
       await this.#fire('zone_entered', phone, zoneData);
-    } else if (!event.entry) {
+    } else {
       // An exit is real even when the entry was missed (installed inside).
       await this.#fire('zone_exited', phone, zoneData);
     }
-    if (phone.atHome && wasHome !== true) {
+    if (arrived) {
       await this.#fire('arrived_home', phone, { time });
-      await this.#ping(phone, { force: true });
     } else if (!phone.atHome && wasHome !== false && this.#isHomeZone(event)) {
       // Leaving home; a first event "left Home" counts too (state unknown).
       await this.#fire('left_home', phone, { time });
     }
-    await this.#flushNow();
     this.refreshWidget(wasHome !== phone.atHome || isNew);
+    await this.save();
     return { ok: true };
+  }
+
+  /** A retry of an event already applied, or an event older than the last one. */
+  #isRetry(event, last, at) {
+    if (event.date !== null && typeof last.raw === 'number') {
+      if (event.date < last.raw) return true; // late
+      // Same second: a retry if same direction; enter then exit is real.
+      return event.date === last.raw && event.entry === last.entry;
+    }
+    return last.entry === event.entry && at - last.receivedAt < RETRY_WINDOW_MS;
   }
 
   #remember(phone, key, value) {
@@ -633,7 +649,7 @@ export class GeofencyHub {
       source,
       firstSeen: this.now(),
       zones: new Map(),
-      lastDates: {},
+      lastDates: Object.create(null),
       lastEvent: null,
       atHome: null,
       position: null,
@@ -664,6 +680,7 @@ export class GeofencyHub {
       if (number(value?.date) !== null && typeof value?.entry === 'boolean') {
         phone.lastDates[key] = {
           date: value.date,
+          raw: number(value.raw),
           entry: value.entry,
           receivedAt: number(value.receivedAt) ?? value.date,
         };

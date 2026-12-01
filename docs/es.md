@@ -76,7 +76,7 @@ Un dispositivo por teléfono (el identificador de dispositivo de la app). Sus fu
   Geofency la envía, si no el centro de la zona). Solo con una casa Gladys ubicada.
 
 Las zonas pueden superponerse: el teléfono sigue en casa mientras una de sus zonas sea una zona «casa». Los iBeacons de
-Geofency cuentan como zonas. Cuando una app reenvía un webhook, el evento repetido se ignora.
+Geofency cuentan como zonas. Cuando una app reenvía un webhook, el evento repetido se ignora. Una entrada en una zona en la que el teléfono ya está significa que iOS perdió su salida: cuenta como una nueva entrada (y una nueva llegada para una zona «casa»). El primer evento de un teléfono nuevo en una zona «casa» también es una llegada.
 
 ## Panel
 

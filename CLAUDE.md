@@ -248,7 +248,7 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
   `home_zones` corrige l'état sans déclencheur.
 - **Doublons** : les applis réessaient. Par zone, la dernière date appliquée : un événement de date inférieure ou égale
   est ignoré (retry ou retard). Sans date, même sens dans les 2 min = retry. Date à plus de 5 min dans le futur :
-  heure de réception. Attention en test : l'horloge injectée doit être postérieure aux dates des fixtures.
+  heure de réception. Le retry se compare à la date **brute** reçue (une date bornée bouge avec chaque renvoi) ; même seconde et sens opposé = vrai événement. Une entrée dans une zone déjà occupée, hors retry, = sortie perdue par iOS : nouvelle entrée (et arrivée si zone maison). Un événement tardif d'une autre zone ne recule pas `lastEvent` ni la position. États publiés **avant** les événements de scène ; `/data` écrit après chaque événement. Attention en test : l'horloge injectée doit être postérieure aux dates des fixtures.
 - **Déclencheurs** : `zone_exited` part même sans entrée connue (installé dans la zone) ; `left_home` part aussi sur
   une première sortie d'une zone maison (état inconnu). Seulement pour les téléphones ajoutés.
 - **Présence** : `presence-sensor/push` republiée à l'arrivée puis toutes les 5 min tant qu'à la maison, sans limite

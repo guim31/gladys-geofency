@@ -76,7 +76,7 @@ Un appareil par téléphone (l'identifiant d'appareil de l'appli). Ses fonctionn
   téléphone quand Geofency l'envoie, sinon le centre de la zone). Seulement avec une maison Gladys située.
 
 Les zones peuvent se chevaucher : le téléphone reste à la maison tant qu'une de ses zones est une zone « maison ». Les
-iBeacons de Geofency comptent comme des zones. Quand une appli renvoie un webhook, l'événement répété est ignoré.
+iBeacons de Geofency comptent comme des zones. Quand une appli renvoie un webhook, l'événement répété est ignoré. Une entrée dans une zone où le téléphone est déjà veut dire qu'iOS a perdu sa sortie : elle compte comme une nouvelle entrée (et une nouvelle arrivée pour une zone « maison »). Le premier événement d'un nouveau téléphone dans une zone « maison » est aussi une arrivée.
 
 ## Tableau de bord
 

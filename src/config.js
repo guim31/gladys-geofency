@@ -32,9 +32,8 @@ function bool(value, fallback) {
 export function normalizeConfig(raw = {}) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const token = text(source.token);
-  const homeZones = (
-    typeof source.home_zones === 'string' ? source.home_zones : DEFAULT_CONFIG.home_zones
-  )
+  // Empty: the default, rather than "nobody is ever home".
+  const homeZones = (text(source.home_zones) || DEFAULT_CONFIG.home_zones)
     .split(/[,;\n]+/)
     .map(fold)
     .filter(Boolean);

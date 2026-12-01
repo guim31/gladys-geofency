@@ -74,7 +74,7 @@ One device per phone (the app's device id). Its features:
   Geofency sends it, else the centre of the zone). Only with a Gladys house that has a location.
 
 Zones can overlap: the phone stays at home as long as one of its zones is a home zone. iBeacons of Geofency count as
-zones. When an app retries a webhook, the repeated event is ignored.
+zones. When an app retries a webhook, the repeated event is ignored. An entry into a zone the phone is already in means its exit was lost by iOS: it counts as a new entry (and a new arrival for a home zone). The first event of a new phone in a home zone is an arrival too.
 
 ## Dashboard
 

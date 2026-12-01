@@ -20,7 +20,7 @@ export const MAX_ZONE_LENGTH = 64;
 export const MAX_PERSON_LENGTH = 40;
 
 const text = (value) =>
-  typeof value === 'string' || typeof value === 'number'
+  typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
     ? String(value)
         // eslint-disable-next-line no-control-regex
         .replace(/[\u0000-\u001f\u007f]/g, ' ')
@@ -60,7 +60,8 @@ function entryOf(value) {
 
 function dateOf(value) {
   const raw = text(value);
-  if (!raw) return null;
+  // An ISO 8601 date (Geofency); anything else is no date, not year 2001.
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(raw)) return null;
   const ms = Date.parse(raw);
   return Number.isFinite(ms) ? ms : null;
 }

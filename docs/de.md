@@ -76,7 +76,7 @@ Ein Gerät pro Telefon (die Geräte-ID der App). Seine Funktionen:
   wenn Geofency sie sendet, sonst die Mitte der Zone). Nur mit einem Gladys-Haus mit Standort.
 
 Zonen können sich überlappen: Das Telefon bleibt zu Hause, solange eine seiner Zonen eine Zone „Zuhause“ ist. iBeacons
-von Geofency zählen als Zonen. Wenn eine App einen Webhook wiederholt, wird das wiederholte Ereignis ignoriert.
+von Geofency zählen als Zonen. Wenn eine App einen Webhook wiederholt, wird das wiederholte Ereignis ignoriert. Ein Betreten einer Zone, in der das Telefon schon ist, heißt, dass iOS das Verlassen verloren hat: Es zählt als neues Betreten (und bei einer Zone „Zuhause“ als neue Ankunft). Das erste Ereignis eines neuen Telefons in einer Zone „Zuhause“ ist ebenfalls eine Ankunft.
 
 ## Dashboard
 
