@@ -1,41 +1,47 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene actions (manifest `scene_actions`, Gladys 5.1+).
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
-//
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// `get_phone`: where is this person? A ready-made sentence for a message or a
+// voice answer, and the raw values for the conditions of the scene. Read from
+// the last zone events: no request, instant. The map link stays empty unless
+// the user shares coordinates.
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { ActionFailure } from './hub.js';
+import { ACTION_ERRORS, formatTime, phoneSentence, pick, STATUS_LABELS } from './texts.js';
 
-const logger = createLogger({ name: 'scenes' });
+/** OpenStreetMap link to a position. */
+export function mapUrl(position) {
+  const lat = position.latitude.toFixed(5);
+  const lon = position.longitude.toFixed(5);
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
+}
+
+/** The text of the `zone` state: the zone, "At home"... or "No zone". */
+export function zoneLabel(view, language) {
+  const labels = pick(STATUS_LABELS, language);
+  if (view.status === 'zone' || view.status === 'home') return view.zone;
+  return labels[view.status];
+}
 
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  async get_phone(hub, { fields = {} }) {
+    const language = hub.config?.language ?? 'fr';
+    const phone = hub.phoneOf(fields.device);
+    if (!phone) {
+      throw new ActionFailure(ACTION_ERRORS.unknown_phone);
+    }
+    const view = hub.view(phone);
+    const now = hub.now();
+    return {
+      sentence: phoneSentence(view, language, now),
+      phone: view.name,
+      at_home: view.atHome,
+      zone: view.zone ?? '',
+      since: view.since === null ? '' : formatTime(view.since, language, now),
+      last_event: view.lastEvent ? formatTime(view.lastEvent.at, language, now) : '',
+      distance_km: view.distanceKm === null ? -1 : Math.round(view.distanceKm * 10) / 10,
+      map_url: hub.config?.shareCoordinates && view.position ? mapUrl(view.position) : '',
+    };
   },
 };

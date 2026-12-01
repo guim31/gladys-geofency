@@ -1,0 +1,35 @@
+{
+  "_comment": "Zone events in the exact formats of Geofency (webhook JSON or form, keys and value types as in its documentation and in the tests of the Home Assistant geofency integration, Apache 2.0) and Locative (form, as in the tests of the Home Assistant locative integration). Device ids, zone ids, addresses and coordinates are invented; the house of the tests is at 43.5625, 1.3024.",
+  "geofency_enter_home": {
+    "contentType": "application/json",
+    "body": "{\"id\":\"8F0B1A2C-3D4E-4F50-9A6B-7C8D9E0F1A2B\",\"name\":\"Home\",\"entry\":\"1\",\"date\":\"2025-11-30T10:53:22Z\",\"latitude\":43.5625,\"longitude\":1.3024,\"radius\":100,\"device\":\"4A7FE356-2E9D-4264-A43F-BF80ECAEE416\",\"address\":\"1 Example Street\",\"wifiSSID\":\"\",\"wifiBSSID\":\"\",\"motion\":\"stationary\"}"
+  },
+  "geofency_exit_home": {
+    "contentType": "application/json",
+    "body": "{\"id\":\"8F0B1A2C-3D4E-4F50-9A6B-7C8D9E0F1A2B\",\"name\":\"Home\",\"entry\":\"0\",\"date\":\"2025-11-30T11:10:00Z\",\"latitude\":43.5625,\"longitude\":1.3024,\"radius\":100,\"device\":\"4A7FE356-2E9D-4264-A43F-BF80ECAEE416\",\"address\":\"1 Example Street\",\"currentLatitude\":43.5712,\"currentLongitude\":1.3201,\"motion\":\"automotive\"}"
+  },
+  "geofency_enter_office_form": {
+    "contentType": "application/x-www-form-urlencoded",
+    "body": "id=1C2D3E4F-5A6B-4C7D-8E9F-0A1B2C3D4E5F&name=Office&entry=1&date=2025-11-30T11%3A40%3A00Z&latitude=43.6047&longitude=1.4442&radius=150&device=4A7FE356-2E9D-4264-A43F-BF80ECAEE416&address=2%20Example%20Avenue&currentLatitude=43.6049&currentLongitude=1.4440"
+  },
+  "geofency_exit_office_form": {
+    "contentType": "application/x-www-form-urlencoded",
+    "body": "id=1C2D3E4F-5A6B-4C7D-8E9F-0A1B2C3D4E5F&name=Office&entry=0&date=2025-11-30T17%3A05%3A00Z&latitude=43.6047&longitude=1.4442&radius=150&device=4A7FE356-2E9D-4264-A43F-BF80ECAEE416&address=2%20Example%20Avenue&currentLatitude=43.6030&currentLongitude=1.4460"
+  },
+  "geofency_beacon_enter": {
+    "contentType": "application/json",
+    "body": "{\"id\":\"8F0B1A2C-3D4E-4F50-9A6B-7C8D9E0F1A2B\",\"name\":\"Home\",\"entry\":\"1\",\"date\":\"2025-11-30T18:00:00Z\",\"latitude\":43.5625,\"longitude\":1.3024,\"radius\":100,\"device\":\"4A7FE356-2E9D-4264-A43F-BF80ECAEE416\",\"beaconUUID\":\"FFEF0E83-09B2-47C8-9837-E7B563F5F556\",\"major\":\"8629\",\"minor\":\"36138\",\"address\":\"1 Example Street\"}"
+  },
+  "locative_enter_home": {
+    "contentType": "application/x-www-form-urlencoded",
+    "body": "latitude=43.5626&longitude=1.3025&device=0E2D5B8C-1F3A-4B6C-9D7E-2A4B6C8D0E1F&trigger=enter&id=Maison&timestamp=1764500002.517"
+  },
+  "locative_exit_home": {
+    "contentType": "application/x-www-form-urlencoded",
+    "body": "latitude=43.5626&longitude=1.3025&device=0E2D5B8C-1F3A-4B6C-9D7E-2A4B6C8D0E1F&trigger=exit&id=Maison&timestamp=1764503602.104"
+  },
+  "locative_test": {
+    "contentType": "application/x-www-form-urlencoded",
+    "body": "latitude=0&longitude=0&device=0E2D5B8C-1F3A-4B6C-9D7E-2A4B6C8D0E1F&trigger=test&id=&timestamp=1764500002"
+  }
+}

@@ -1,67 +1,124 @@
-# Template de démonstration
+# Geofency
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+La présence dans Gladys par les zones de l'appli iOS **Geofency** (et de **Locative**, qui envoie le même genre de
+webhook) : quand votre iPhone entre dans une zone ou en sort, l'appli appelle Gladys, qui sait aussitôt qui est à la
+maison, dans quelle zone et depuis quand. Aucun service cloud au milieu : le téléphone parle à votre Gladys.
 
-## Ce que vous obtenez
+> Développée sans le matériel : vos retours sont les bienvenus. Les webhooks de Geofency et de Locative ont été rejoués
+> dans leurs formats exacts (JSON et formulaire), pas envoyés par un vrai iPhone. Dites-nous ce qu'il en est sur
+> [GitHub](https://github.com/guim31/gladys-geofency/issues).
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+## Ce qu'il faut
+
+- Gladys Assistant 5.2.0 ou plus récent.
+- Un iPhone avec [Geofency](https://www.geofency.com/) (appli payante) ou Locative, et vos zones réglées dans l'appli.
+- Hors de la maison : Gladys Plus (son URL de webhook), ou un VPN vers votre réseau.
+
+## Pour commencer
+
+### 1. Installer l'intégration
+
+Dans Gladys : **Intégrations → Installer depuis GitHub**, adresse `https://github.com/guim31/gladys-geofency`.
+
+### 2. Choisir un jeton
+
+Dans la configuration de l'intégration, saisissez un **jeton secret** d'au moins 8 caractères (lettres et chiffres).
+L'adresse locale refuse toute requête sans lui.
+
+### 3. Régler l'appli
+
+L'écran de configuration affiche l'adresse à saisir, par exemple `http://192.168.1.10:49200/mon-jeton-secret`.
+
+- **Geofency** : ouvrez une zone → **Webhook**, saisissez l'adresse pour **Entry** et **Exit**, méthode **POST**,
+  format **JSON** (le formulaire marche aussi). Recommencez pour chaque zone, ou utilisez les mêmes réglages pour
+  toutes.
+- **Locative** : **Réglages** → réglages HTTP globaux, l'adresse pour les deux déclencheurs, méthode **POST**. Le
+  bouton **Send test request** de Locative reçoit la réponse `OK: test received`.
+
+Ajoutez `?person=Alice` à la fin de l'adresse pour nommer le téléphone (`…/mon-jeton-secret?person=Alice`). Le jeton
+peut aussi partir comme mot de passe de l'authentification HTTP de l'appli.
+
+**Hors de la maison**, le téléphone n'est plus sur votre Wi-Fi : il ne joint plus l'adresse locale. Deux solutions :
+
+- **Gladys Plus** : utilisez l'URL du webhook affichée en bas de l'écran de configuration (« Geofency et Locative depuis
+  n'importe où »), sans jeton : l'URL elle-même est le secret. Conseillé.
+- **VPN** (WireGuard, Tailscale…) sur le téléphone, avec l'adresse locale.
+
+N'ouvrez pas le port de l'intégration sur votre box : n'importe qui pourrait alors essayer des jetons.
+
+### 4. Ajouter le téléphone
+
+Faites entrer le téléphone dans une zone ou l'en faire sortir (ou envoyez un événement de test depuis l'appli) : il
+apparaît dans **Découverte**. Ajoutez-le et donnez-lui le nom que vous voulez.
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+| Réglage                       | Rôle                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Jeton secret                  | Exigé par l'adresse locale (chemin, paramètre `token` ou mot de passe HTTP).                          |
+| Zones « maison »              | Noms des zones qui veulent dire « à la maison », séparés par des virgules ; casse et accents ignorés. |
+| Maison Gladys                 | La maison qui sert à la distance ; vide : la première située.                                         |
+| Partager les coordonnées      | Désactivé par défaut : seule la distance sort de l'intégration. Activé : liens de carte.              |
+| Langue des noms et des textes | Langue des noms de fonctionnalités et des textes produits (français par défaut).                      |
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+L'action **Oublier les téléphones non ajoutés** retire de la Découverte les téléphones jamais ajoutés.
 
-## Actions
+## Les appareils
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+Un appareil par téléphone (l'identifiant d'appareil de l'appli). Ses fonctionnalités :
 
-## Scènes
+- **À la maison** : 1 tant que le téléphone est dans une zone « maison », 0 sinon.
+- **Présence** : un signal « vu à la maison » toutes les 5 minutes tant qu'il y est, pour l'action de scène « Vérifier
+  la présence d'un utilisateur » de Gladys.
+- **Zone actuelle** : la dernière zone où il est entré sans en être sorti, ou « Hors zone ».
+- **Dernière entrée ou sortie** : par exemple « Entrée dans Bureau, 30/11 12:40 ».
+- **Distance maison (dernière zone)** : en km, depuis la position envoyée avec le dernier événement (celle du
+  téléphone quand Geofency l'envoie, sinon le centre de la zone). Seulement avec une maison Gladys située.
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
-
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+Les zones peuvent se chevaucher : le téléphone reste à la maison tant qu'une de ses zones est une zone « maison ». Les
+iBeacons de Geofency comptent comme des zones. Quand une appli renvoie un webhook, l'événement répété est ignoré.
 
 ## Tableau de bord
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Le widget **Téléphones et zones** liste chaque téléphone ajouté à Gladys avec sa zone en pastille (verte à la maison,
+bleue dans une autre zone, grise hors zone) et depuis quand. Un appui sur un téléphone montre son dernier événement, sa
+distance, et un lien de carte si vous partagez les coordonnées.
+
+## Scènes
+
+### Déclencheurs
+
+- **Un téléphone arrive à la maison** : il entre dans une zone « maison » après une absence.
+- **Un téléphone quitte la maison** : il sort de sa dernière zone « maison ».
+- **Un téléphone entre dans une zone** : n'importe laquelle, ou celle que vous tapez (nom exact, comme dans l'appli).
+- **Un téléphone sort d'une zone** : pareil, à la sortie.
+
+Chacun peut se limiter à un téléphone et transmet son nom et l'heure aux actions (et la zone pour les deux derniers).
+
+### Action
+
+**Savoir où est un téléphone** renvoie une phrase comme « Alice est dans la zone Bureau depuis 14:05 », s'il est à la
+maison, la zone actuelle, depuis quand, l'heure du dernier événement, la distance et le lien de carte (si partagé).
+
+### Idées de scènes
+
+- Arrivée de la dernière personne : chauffage en confort et lumières allumées.
+- Tout le monde est parti : « Vérifier la présence d'un utilisateur » avec la fonctionnalité Présence, puis alarme.
+- Sortie du bureau : envoyer « J'arrive » avec la phrase de l'action.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **Rien dans la Découverte** : vérifiez l'adresse dans l'appli et le jeton ; les journaux de l'intégration comptent les
+  requêtes refusées. Ouvrir l'adresse dans un navigateur répond « Not a Geofency or Locative zone event » : le récepteur
+  est joignable.
+- **401 Unauthorized** : mauvais jeton, ou jeton de moins de 8 caractères.
+- **Marche à la maison, pas dehors** : normal sans Gladys Plus ni VPN, voir l'étape 3.
+- **Pas à la maison alors qu'il est dans la zone** : le nom de la zone doit figurer dans « Zones « maison » ».
+
+## Limites
+
+- L'appli décide quand elle envoie : iOS peut retarder un événement de zone de quelques minutes.
+- Pas de trace GPS, seulement les entrées et sorties de zone. Les coordonnées restent en mémoire, jamais sur le disque.
+- 20 téléphones au plus.
+- Crédits : formats vérifiés sur les intégrations Home Assistant `geofency` et `locative` (Apache 2.0). Sans lien avec
+  Geofency ni Locative.

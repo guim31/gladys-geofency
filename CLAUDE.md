@@ -31,16 +31,23 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          main container: SDK wiring only, src/app.js registers the handlers
+src/app.js                        every SDK handler -> the hub (also used by the tests)
+src/hub.js                        phones, zones, retries, states, presence pings, scene events, link status
+src/devices.js                    one device per phone (app device id): features, states
+src/geofency/parse.js             a Geofency or Locative request -> checked zone event
+src/receiver.js                   the receiver: HTTP, token, body parsing, rate limits, buffer, link server
+src/receiver-main.js              entry point of the `receiver` sub-container (manifest `containers`)
+src/link.js                       main side of the private link to the receiver (NDJSON over TCP)
+src/scenes.js                     scene action `get_phone`
+src/widgets.js                    dashboard widget `phones`
+src/texts.js                      feature names, statuses, messages (4 languages), dates
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+src/store.js, src/problems.js     /data/geofency-phones.json; one log line per repeated failure
+gladys-assistant-integration.json manifest: containers, webhooks, config_schema, triggers...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (en and fr mandatory)
+test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing);
+                                  test/receiver.test.js uses real sockets on the loopback interface
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +85,8 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in English, French, German and Spanish: action
+  messages, manifest texts, and `docs/{en,fr,de,es}.md`, kept in sync.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -222,6 +229,31 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
 - Les filtres de scène ne font qu'égalité et appartenance : un seuil reste le travail d'un capteur.
 - **Les clés de widgets, de déclencheurs et d'actions sont figées une fois publiées.**
 - `gladys_version` `>=5.1.0` dès qu'il y a widgets, déclencheurs ou actions de scène.
+
+## Geofency et Locative (propre à ce dépôt)
+
+- **Formats** (doc des applis, tests des intégrations Home Assistant `geofency` et `locative`, Apache 2.0) :
+  Geofency envoie `entry` "1"/"0", `name`, `id` (zone, stable au renommage), `device` (UUID), `date` ISO,
+  `latitude`/`longitude` (centre de la zone), `currentLatitude`/`currentLongitude` (le téléphone, quand présent),
+  `beaconUUID`/`major`/`minor` (iBeacon) ; JSON ou formulaire, POST ou GET. Locative : `trigger` enter/exit/test,
+  `id` (la zone), `device`, `timestamp` (secondes Unix), formulaire ou GET. Pas d'iPhone : fixtures reconstruites
+  dans ces formats, identifiants et coordonnées inventés.
+- **Deux entrées**, schéma de gladys-torque : le sous-conteneur `receiver` (port 8640 publié, nom `geofency_http`, lien
+  privé 8641) vérifie le jeton (chemin, `?token=` ou mot de passe Basic, comparaison à temps constant), lit le corps
+  (16 Ko au plus) et répond `OK` ; le webhook Gladys Plus `zone_event` en mode **sync** (réponse lisible pour le test
+  de Locative et les 400). Le corps relayé par la passerelle est brut (`body` chaîne + `content_type`), mais un objet
+  déjà analysé est accepté aussi. Le port d'écoute côté hôte est choisi par Gladys : pas de réglage de port.
+- **Zones** : un ensemble par téléphone (chevauchements) ; zone actuelle = dernière entrée encore occupée ; « à la
+  maison » = une des zones dans `home_zones` (casse et accents ignorés ; défaut « Home, Maison »). Un changement de
+  `home_zones` corrige l'état sans déclencheur.
+- **Doublons** : les applis réessaient. Par zone, la dernière date appliquée : un événement de date inférieure ou égale
+  est ignoré (retry ou retard). Sans date, même sens dans les 2 min = retry. Date à plus de 5 min dans le futur :
+  heure de réception. Attention en test : l'horloge injectée doit être postérieure aux dates des fixtures.
+- **Déclencheurs** : `zone_exited` part même sans entrée connue (installé dans la zone) ; `left_home` part aussi sur
+  une première sortie d'une zone maison (état inconnu). Seulement pour les téléphones ajoutés.
+- **Présence** : `presence-sensor/push` republiée à l'arrivée puis toutes les 5 min tant qu'à la maison, sans limite
+  d'âge (Geofency signale la sortie, contrairement à un traceur GPS).
+- **Vie privée** : coordonnées en mémoire seulement ; `/data` garde zones, dates, distance.
 
 ## Store
 

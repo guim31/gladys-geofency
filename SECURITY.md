@@ -28,8 +28,23 @@ Gladys before reporting a problem.
 
 ## Scope
 
-In scope: the code of this repository and the Docker image it publishes.
+In scope: the code of this repository and the Docker image it publishes, in
+particular:
+
+- the receiver (`receiver` sub-container), which listens for the webhooks of
+  Geofency and Locative on a port Gladys publishes on the host: a request
+  without the secret token is refused (401) and never forwarded, requests are
+  size- and rate-limited;
+- the Gladys Plus webhook, whose public URL (built by Gladys) contains the Open
+  API key of the user: it is never logged;
+- `/data/geofency-phones.json`, the only file written: the phones seen (device
+  id, name, the zones they are in, the last event and the distance from home).
+  Coordinates are kept in memory only, never written, and leave the
+  integration only as a map link when the user enables "Share coordinates".
+
+The secret token is stored by Gladys in the configuration of the integration
+and never logged.
 
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+the Geofency and Locative apps, and Gladys Plus.

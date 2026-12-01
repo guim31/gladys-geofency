@@ -1,177 +1,608 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Geofency",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Presence from the zones of the Geofency and Locative iOS apps: arrivals, departures, zones.",
+    "fr": "La présence par les zones des applis iOS Geofency et Locative : arrivées, départs, zones.",
+    "de": "Anwesenheit über die Zonen der iOS-Apps Geofency und Locative: Ankünfte, Abfahrten, Zonen.",
+    "es": "La presencia por las zonas de las apps iOS Geofency y Locative: llegadas, salidas, zonas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-geofency:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-geofency/main/cover.png",
+  "categories": ["security"],
+  "transports": ["local"],
+  "location": true,
+  "containers": [
+    {
+      "name": "receiver",
+      "docker_image": "ghcr.io/guim31/gladys-geofency:1.0.0",
+      "start": "auto",
+      "command": ["node", "src/receiver-main.js"],
+      "memory_mb": 64,
+      "cpu": 0.25,
+      "ports": [
+        {
+          "container_port": 8640,
+          "protocol": "tcp",
+          "name": "geofency_http",
+          "browsable": false,
+          "label": {
+            "en": "Zone events of Geofency and Locative (HTTP)",
+            "fr": "Événements de zone de Geofency et Locative (HTTP)",
+            "de": "Zonenereignisse von Geofency und Locative (HTTP)",
+            "es": "Eventos de zona de Geofency y Locative (HTTP)"
+          }
+        }
+      ]
+    }
+  ],
+  "webhooks": [
+    {
+      "key": "zone_event",
+      "label": {
+        "en": "Geofency and Locative from anywhere",
+        "fr": "Geofency et Locative depuis n'importe où",
+        "de": "Geofency und Locative von überall",
+        "es": "Geofency y Locative desde cualquier lugar"
+      },
+      "mode": "sync"
+    }
+  ],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Connect Geofency or Locative",
+        "fr": "Connecter Geofency ou Locative",
+        "de": "Geofency oder Locative verbinden",
+        "es": "Conectar Geofency o Locative"
       },
-      "links": [
+      "description": {
+        "en": "In Geofency: Webhook settings of each zone, method POST, format JSON or form. In Locative: Settings → global HTTP settings, POST. At home (Wi-Fi of the house), enter http://{{gladys_host}}:{{port:geofency_http}}/ followed by the token below. Away from home the phone is not on that network: use the Gladys Plus webhook URL shown at the bottom of this screen (no token), or a VPN. Add ?person=Alice to name the phone.",
+        "fr": "Dans Geofency : réglages Webhook de chaque zone, méthode POST, format JSON ou formulaire. Dans Locative : Réglages → réglages HTTP globaux, POST. À la maison (Wi-Fi de la maison), saisissez http://{{gladys_host}}:{{port:geofency_http}}/ suivi du jeton ci-dessous. Hors de la maison, le téléphone n'est plus sur ce réseau : utilisez l'URL du webhook Gladys Plus affichée en bas de cet écran (sans jeton), ou un VPN. Ajoutez ?person=Alice pour nommer le téléphone.",
+        "de": "In Geofency: Webhook-Einstellungen jeder Zone, Methode POST, Format JSON oder Formular. In Locative: Einstellungen → globale HTTP-Einstellungen, POST. Zu Hause (WLAN des Hauses) gib http://{{gladys_host}}:{{port:geofency_http}}/ gefolgt vom Token unten ein. Unterwegs ist das Telefon nicht in diesem Netz: Nimm die URL des Gladys-Plus-Webhooks unten auf diesem Bildschirm (ohne Token) oder ein VPN. Hänge ?person=Alice an, um das Telefon zu benennen.",
+        "es": "En Geofency: ajustes Webhook de cada zona, método POST, formato JSON o formulario. En Locative: Ajustes → ajustes HTTP globales, POST. En casa (Wi-Fi de la casa), introduzca http://{{gladys_host}}:{{port:geofency_http}}/ seguido del token de abajo. Fuera de casa el teléfono no está en esa red: utilice la URL del webhook de Gladys Plus que aparece al final de esta pantalla (sin token), o una VPN. Añada ?person=Alice para nombrar el teléfono."
+      }
+    },
+    {
+      "key": "token",
+      "type": "secret",
+      "label": {
+        "en": "Secret token (at least 8 characters)",
+        "fr": "Jeton secret (8 caractères au moins)",
+        "de": "Geheimes Token (mindestens 8 Zeichen)",
+        "es": "Token secreto (al menos 8 caracteres)"
+      },
+      "required": true
+    },
+    {
+      "key": "home_section",
+      "type": "section",
+      "label": {
+        "en": "Home",
+        "fr": "Maison",
+        "de": "Zuhause",
+        "es": "Casa"
+      },
+      "description": {
+        "en": "A phone is at home while it is in a zone whose name is in the list below (as typed in the app, case and accents ignored). The distance from home needs a Gladys house with a location.",
+        "fr": "Un téléphone est à la maison tant qu'il est dans une zone dont le nom figure dans la liste ci-dessous (comme dans l'appli, sans tenir compte des majuscules ni des accents). La distance de la maison demande une maison Gladys située.",
+        "de": "Ein Telefon ist zu Hause, solange es in einer Zone ist, deren Name in der Liste unten steht (wie in der App, ohne Groß- und Kleinschreibung und Akzente). Die Entfernung von zu Hause braucht ein Gladys-Haus mit Standort.",
+        "es": "Un teléfono está en casa mientras está en una zona cuyo nombre figura en la lista de abajo (como en la app, sin tener en cuenta mayúsculas ni acentos). La distancia de casa requiere una casa Gladys ubicada."
+      }
+    },
+    {
+      "key": "home_zones",
+      "type": "string",
+      "label": {
+        "en": "Home zones (comma separated)",
+        "fr": "Zones « maison » (séparées par des virgules)",
+        "de": "Zonen „Zuhause“ (durch Kommas getrennt)",
+        "es": "Zonas «casa» (separadas por comas)"
+      },
+      "placeholder": {
+        "en": "e.g. Home, Maison",
+        "fr": "ex. Maison, Home",
+        "de": "z. B. Zuhause, Home",
+        "es": "p. ej. Casa, Home"
+      },
+      "required": false,
+      "default": "Home, Maison"
+    },
+    {
+      "key": "house",
+      "type": "string",
+      "label": {
+        "en": "Gladys house (optional)",
+        "fr": "Maison Gladys (facultatif)",
+        "de": "Gladys-Haus (optional)",
+        "es": "Casa Gladys (opcional)"
+      },
+      "placeholder": {
+        "en": "Name of the house, empty: the first located one",
+        "fr": "Nom de la maison, vide : la première située",
+        "de": "Name des Hauses, leer: das erste mit Standort",
+        "es": "Nombre de la casa, vacío: la primera ubicada"
+      },
+      "required": false
+    },
+    {
+      "key": "share_coordinates",
+      "type": "boolean",
+      "label": {
+        "en": "Share coordinates with Gladys (map links)",
+        "fr": "Partager les coordonnées avec Gladys (liens de carte)",
+        "de": "Koordinaten mit Gladys teilen (Kartenlinks)",
+        "es": "Compartir coordenadas con Gladys (enlaces de mapa)"
+      },
+      "description": {
+        "en": "Off: only the distance from home leaves the integration. On: the widget and the scene action get an OpenStreetMap link to the position of the last event.",
+        "fr": "Désactivé : seule la distance de la maison sort de l'intégration. Activé : le widget et l'action de scène reçoivent un lien OpenStreetMap vers la position du dernier événement.",
+        "de": "Aus: Nur die Entfernung von zu Hause verlässt die Integration. An: Widget und Szenenaktion erhalten einen OpenStreetMap-Link zur Position des letzten Ereignisses.",
+        "es": "Desactivado: solo la distancia de casa sale de la integración. Activado: el widget y la acción de escena reciben un enlace de OpenStreetMap a la posición del último evento."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the names and texts",
+        "fr": "Langue des noms et des textes",
+        "de": "Sprache der Namen und Texte",
+        "es": "Idioma de los nombres y textos"
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
         }
       ]
-    },
-    {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
-      },
-      "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "forget_phones",
+      "label": {
+        "en": "Forget the phones not added",
+        "fr": "Oublier les téléphones non ajoutés",
+        "de": "Nicht hinzugefügte Telefone vergessen",
+        "es": "Olvidar los teléfonos no añadidos"
+      },
+      "timeout_seconds": 10
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "arrived_home",
+      "label": {
+        "en": "Phone arrives home",
+        "fr": "Un téléphone arrive à la maison",
+        "de": "Telefon kommt nach Hause",
+        "es": "Un teléfono llega a casa"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The phone enters a home zone after being away.",
+        "fr": "Le téléphone entre dans une zone « maison » après une absence.",
+        "de": "Das Telefon betritt nach einer Abwesenheit eine Zone „Zuhause“.",
+        "es": "El teléfono entra en una zona «casa» tras una ausencia."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone",
+            "de": "Telefon",
+            "es": "Teléfono"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "phone",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Phone name",
+            "fr": "Nom du téléphone",
+            "de": "Name des Telefons",
+            "es": "Nombre del teléfono"
+          }
+        },
+        {
+          "key": "time",
+          "type": "string",
+          "label": {
+            "en": "Arrival time",
+            "fr": "Heure d'arrivée",
+            "de": "Ankunftszeit",
+            "es": "Hora de llegada"
+          }
+        }
+      ]
+    },
+    {
+      "key": "left_home",
+      "label": {
+        "en": "Phone leaves home",
+        "fr": "Un téléphone quitte la maison",
+        "de": "Telefon verlässt das Zuhause",
+        "es": "Un teléfono sale de casa"
+      },
+      "description": {
+        "en": "The phone leaves its last home zone.",
+        "fr": "Le téléphone sort de sa dernière zone « maison ».",
+        "de": "Das Telefon verlässt seine letzte Zone „Zuhause“.",
+        "es": "El teléfono sale de su última zona «casa»."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone",
+            "de": "Telefon",
+            "es": "Teléfono"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "phone",
+          "type": "string",
+          "label": {
+            "en": "Phone name",
+            "fr": "Nom du téléphone",
+            "de": "Name des Telefons",
+            "es": "Nombre del teléfono"
+          }
+        },
+        {
+          "key": "time",
+          "type": "string",
+          "label": {
+            "en": "Departure time",
+            "fr": "Heure de départ",
+            "de": "Abfahrtszeit",
+            "es": "Hora de salida"
+          }
+        }
+      ]
+    },
+    {
+      "key": "zone_entered",
+      "label": {
+        "en": "Phone enters a zone",
+        "fr": "Un téléphone entre dans une zone",
+        "de": "Telefon betritt eine Zone",
+        "es": "Un teléfono entra en una zona"
+      },
+      "description": {
+        "en": "Geofency or Locative reports an entry into a zone (or an iBeacon).",
+        "fr": "Geofency ou Locative signale une entrée dans une zone (ou un iBeacon).",
+        "de": "Geofency oder Locative meldet das Betreten einer Zone (oder eines iBeacons).",
+        "es": "Geofency o Locative informa de una entrada en una zona (o un iBeacon)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone",
+            "de": "Telefon",
+            "es": "Teléfono"
+          }
+        },
+        {
+          "key": "zone",
+          "type": "string",
+          "label": {
+            "en": "Zone (exact name, empty: any)",
+            "fr": "Zone (nom exact, vide : toutes)",
+            "de": "Zone (genauer Name, leer: alle)",
+            "es": "Zona (nombre exacto, vacío: todas)"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "phone",
+          "type": "string",
+          "label": {
+            "en": "Phone name",
+            "fr": "Nom du téléphone",
+            "de": "Name des Telefons",
+            "es": "Nombre del teléfono"
+          }
+        },
+        {
+          "key": "zone",
+          "type": "string",
+          "label": {
+            "en": "Zone",
+            "fr": "Zone",
+            "de": "Zone",
+            "es": "Zona"
+          }
+        },
+        {
+          "key": "time",
+          "type": "string",
+          "label": {
+            "en": "Time",
+            "fr": "Heure",
+            "de": "Uhrzeit",
+            "es": "Hora"
+          }
+        },
+        {
+          "key": "at_home",
+          "type": "boolean",
+          "label": {
+            "en": "At home after the event",
+            "fr": "À la maison après l'événement",
+            "de": "Nach dem Ereignis zu Hause",
+            "es": "En casa después del evento"
+          }
+        }
+      ]
+    },
+    {
+      "key": "zone_exited",
+      "label": {
+        "en": "Phone leaves a zone",
+        "fr": "Un téléphone sort d'une zone",
+        "de": "Telefon verlässt eine Zone",
+        "es": "Un teléfono sale de una zona"
+      },
+      "description": {
+        "en": "Geofency or Locative reports an exit from a zone (or an iBeacon).",
+        "fr": "Geofency ou Locative signale une sortie d'une zone (ou d'un iBeacon).",
+        "de": "Geofency oder Locative meldet das Verlassen einer Zone (oder eines iBeacons).",
+        "es": "Geofency o Locative informa de una salida de una zona (o un iBeacon)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone",
+            "de": "Telefon",
+            "es": "Teléfono"
+          }
+        },
+        {
+          "key": "zone",
+          "type": "string",
+          "label": {
+            "en": "Zone (exact name, empty: any)",
+            "fr": "Zone (nom exact, vide : toutes)",
+            "de": "Zone (genauer Name, leer: alle)",
+            "es": "Zona (nombre exacto, vacío: todas)"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "phone",
+          "type": "string",
+          "label": {
+            "en": "Phone name",
+            "fr": "Nom du téléphone",
+            "de": "Name des Telefons",
+            "es": "Nombre del teléfono"
+          }
+        },
+        {
+          "key": "zone",
+          "type": "string",
+          "label": {
+            "en": "Zone",
+            "fr": "Zone",
+            "de": "Zone",
+            "es": "Zona"
+          }
+        },
+        {
+          "key": "time",
+          "type": "string",
+          "label": {
+            "en": "Time",
+            "fr": "Heure",
+            "de": "Uhrzeit",
+            "es": "Hora"
+          }
+        },
+        {
+          "key": "at_home",
+          "type": "boolean",
+          "label": {
+            "en": "At home after the event",
+            "fr": "À la maison après l'événement",
+            "de": "Nach dem Ereignis zu Hause",
+            "es": "En casa después del evento"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "get_phone",
+      "label": {
+        "en": "Get where a phone is",
+        "fr": "Savoir où est un téléphone",
+        "de": "Abfragen, wo ein Telefon ist",
+        "es": "Saber dónde está un teléfono"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "A sentence such as \"Alice is in Office since 14:05\", and the values.",
+        "fr": "Une phrase comme « Alice est dans la zone Bureau depuis 14:05 », et les valeurs.",
+        "de": "Ein Satz wie „Alice ist seit 14:05 in Büro“ sowie die Werte.",
+        "es": "Una frase como «Alice está en Oficina desde 14:05», y los valores."
+      },
+      "timeout_seconds": 10,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone",
+            "de": "Telefon",
+            "es": "Teléfono"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "sentence",
+          "type": "string",
+          "label": {
+            "en": "Sentence",
+            "fr": "Phrase",
+            "de": "Satz",
+            "es": "Frase"
+          }
+        },
+        {
+          "key": "phone",
+          "type": "string",
+          "label": {
+            "en": "Phone name",
+            "fr": "Nom du téléphone",
+            "de": "Name des Telefons",
+            "es": "Nombre del teléfono"
+          }
+        },
+        {
+          "key": "at_home",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "At home",
+            "fr": "À la maison",
+            "de": "Zu Hause",
+            "es": "En casa"
+          }
+        },
+        {
+          "key": "zone",
+          "type": "string",
+          "label": {
+            "en": "Current zone (empty: none)",
+            "fr": "Zone actuelle (vide : aucune)",
+            "de": "Aktuelle Zone (leer: keine)",
+            "es": "Zona actual (vacío: ninguna)"
+          }
+        },
+        {
+          "key": "since",
+          "type": "string",
+          "label": {
+            "en": "In this zone since",
+            "fr": "Dans cette zone depuis",
+            "de": "In dieser Zone seit",
+            "es": "En esta zona desde"
+          }
+        },
+        {
+          "key": "last_event",
+          "type": "string",
+          "label": {
+            "en": "Time of the last zone event",
+            "fr": "Heure du dernier événement de zone",
+            "de": "Zeit des letzten Zonenereignisses",
+            "es": "Hora del último evento de zona"
+          }
+        },
+        {
+          "key": "distance_km",
+          "type": "number",
+          "label": {
+            "en": "Distance from home (km, -1 unknown)",
+            "fr": "Distance de la maison (km, -1 inconnue)",
+            "de": "Entfernung von zu Hause (km, -1 unbekannt)",
+            "es": "Distancia de casa (km, -1 desconocida)"
+          }
+        },
+        {
+          "key": "map_url",
+          "type": "string",
+          "label": {
+            "en": "Map link (if shared)",
+            "fr": "Lien vers la carte (si partagé)",
+            "de": "Kartenlink (falls geteilt)",
+            "es": "Enlace al mapa (si se comparte)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "phones",
+      "label": {
+        "en": "Phones and zones",
+        "fr": "Téléphones et zones",
+        "de": "Telefone und Zonen",
+        "es": "Teléfonos y zonas"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Every phone with its current zone and since when.",
+        "fr": "Chaque téléphone avec sa zone actuelle et depuis quand.",
+        "de": "Jedes Telefon mit seiner aktuellen Zone und seit wann.",
+        "es": "Cada teléfono con su zona actual y desde cuándo."
+      },
+      "icon": "map-pin"
     }
   ]
 }
